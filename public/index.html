@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Just Missed</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f5f7; margin: 0; padding: 20px; }
+    .wrap { max-width: 700px; margin: 0 auto; }
+    h1 { margin-bottom: 4px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+    button { padding: 8px 14px; border: none; border-radius: 20px; background: #dfe3e8; cursor: pointer; font-size: 14px; }
+    button.active { background: #222; color: #fff; }
+    .card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; border-left: 6px solid #999; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .Codeforces { border-left-color: #1f8acb; }
+    .CodeChef { border-left-color: #8b5a2b; }
+    .LeetCode { border-left-color: #f89f1b; }
+    .name { font-size: 17px; font-weight: bold; color: #111; text-decoration: none; }
+    .meta { color: #555; margin-top: 6px; font-size: 14px; }
+    .left { font-weight: bold; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Just Missed</h1>
+    <div>Never miss a coding contest again</div>
+    <div class="row" id="filters"></div>
+    <div class="row"><button id="notifyBtn">Turn on reminders</button></div>
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const REMIND_BEFORE_MIN = 30;
+    const PLATFORMS = ["All", "Codeforces", "CodeChef", "LeetCode"];
+    let contests = [];
+    let filter = "All";
+    const reminded = new Set();
+
+    document.getElementById("notifyBtn").onclick = () => {
+      Notification.requestPermission();
+    };
+
+    function timeLeft(ms) {
+      const mins = Math.floor((ms - Date.now()) / 60000);
+      const d = Math.floor(mins / 1440);
+      const h = Math.floor((mins % 1440) / 60);
+      const m = mins % 60;
+      return d + "d " + h + "h " + m + "m";
+    }
+
+    function makeFilters() {
+      const box = document.getElementById("filters");
+      box.innerHTML = "";
+      PLATFORMS.forEach((p) => {
+        const b = document.createElement("button");
+        b.textContent = p;
+        if (p === filter) b.className = "active";
+        b.onclick = () => {
+          filter = p;
+          makeFilters();
+          render();
+        };
+        box.appendChild(b);
+      });
+    }
+
+    function render() {
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+      contests
+        .filter((c) => filter === "All" || c.platform === filter)
+        .forEach((c) => {
+          const card = document.createElement("div");
+          card.className = "card " + c.platform;
+
+          const name = document.createElement("a");
+          name.className = "name";
+          name.textContent = c.name;
+          if (c.url && c.url.startsWith("https://")) {
+            name.href = c.url;
+            name.target = "_blank";
+          }
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          meta.textContent = c.platform + " - " + c.start;
+
+          const left = document.createElement("div");
+          left.className = "left";
+          left.textContent = "Starts in " + timeLeft(c.startMs);
+
+          card.appendChild(name);
+          card.appendChild(meta);
+          card.appendChild(left);
+          list.appendChild(card);
+        });
+    }
+
+    function checkReminders() {
+      contests.forEach((c) => {
+        const minsLeft = (c.startMs - Date.now()) / 60000;
+        const key = c.name + c.startMs;
+        if (minsLeft > 0 && minsLeft <= REMIND_BEFORE_MIN && !reminded.has(key)) {
+          reminded.add(key);
+          if (Notification.permission === "granted") {
+            new Notification("Contest soon!", {
+              body: c.name + " (" + c.platform + ") starts in " +
+                    Math.round(minsLeft) + " min",
+            });
+          }
+        }
+      });
+    }
+
+    makeFilters();
+    fetch("/contests")
+      .then((r) => r.json())
+      .then((data) => {
+        contests = data;
+        render();
+        checkReminders();
+      });
+
+    setInterval(() => {
+      render();
+      checkReminders();
+    }, 30000);
+  </script>
+</body>
+</html>

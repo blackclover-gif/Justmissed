@@ -33,13 +33,14 @@ const User = mongoose.model("User", userSchema);
 
 // ---------------------------------------------------------------- middleware
 app.use(express.json());
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   rolling: true,                                 // every visit extends the 30 days
   store: MongoStore.create({ mongoUrl: process.env.MONGO_URI, ttl: MONTH }),
-  cookie: { httpOnly: true, sameSite: "lax", maxAge: MONTH * 1000 }
+  cookie: { httpOnly: true, sameSite: "lax",secure: process.env.NODE_ENV === "production", maxAge: MONTH * 1000 }
 }));
 app.use(express.static("public"));
 
